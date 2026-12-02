@@ -30,6 +30,23 @@ fs.mkdirSync(outdir, { recursive: true });
     await h.page.keyboard.up('w');
     await h.page.mouse.click(is480 ? 240 : 640, is480 ? 230 : 450);
     await h.sleep(1500);
+    if (ex === 'Shape Garden') {
+      // an instant click on the cube makes it jump, and it comes to rest
+      const cubeY = () => h.page.evaluate(() => {
+        const t = vm.runtime.getSpriteTargetByName('Kernel');
+        const L = (n) => Object.values(t.variables).find((v) => v.name === n && v.type === 'list').value;
+        return Number(L('ob_py')[L('ob_name').indexOf('Cube')]);
+      });
+      await h.sleep(1500);
+      await h.page.mouse.click(97, 177);
+      let top = 0;
+      for (let i = 0; i < 12; i++) { await h.sleep(80); top = Math.max(top, await cubeY()); }
+      await h.sleep(3000);
+      const rest = await cubeY();
+      const ok2 = top > 1.5 && Math.abs(rest - 0.5) < 0.05;
+      console.log(`${ok2 ? 'PASS' : 'FAIL'}  Shape Garden: a click makes the cube jump (${top.toFixed(2)}) and it lands (${rest.toFixed(2)})`);
+      if (!ok2) fails++;
+    }
     const err = await h.read('Kernel', 'g_err');
     const stats = await h.read('Kernel', 'w3_stats');
     const log = await readLog(h);

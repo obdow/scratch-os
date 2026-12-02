@@ -69,6 +69,13 @@ async function editorChecks(h) {
     return L('fs_data').find((d) => typeof d === 'string' && /object "?Typed"? mesh/.test(d)) || '';
   });
   check(text.includes('pos 1 2 3'), 'engine: saving keeps the text edit');
+  // an instant click (shorter than a frame) on the title bar's Play button
+  await h.page.mouse.click(1245, 7);
+  await h.sleep(3000);
+  check((await kernel(h, 'w3e_mode')) == 3, 'engine: a quick click on Play starts the game');
+  await h.page.keyboard.down('Escape'); await h.sleep(150); await h.page.keyboard.up('Escape');
+  await h.sleep(1500);
+  check((await kernel(h, 'w3e_mode')) == 1, 'engine: Esc stops it');
 }
 
 async function exportProject(res) {

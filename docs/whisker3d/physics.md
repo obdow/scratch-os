@@ -40,6 +40,12 @@ end
 something: 0 stops it, and 1 bounces it back at the same speed. Hits
 slower than 1.5 units a second never bounce, so bodies come to rest.
 
+**Friction**: a dynamic body standing on something slows down and stops
+sliding, so things knocked across the ground come to rest instead of
+gliding off the edge. Characters whose scripts set their velocity every
+frame (like the player in the Starter template) are hardly affected; they
+keep about 95% of the speed they ask for.
+
 ## Moving bodies
 
 ```lua
@@ -112,7 +118,9 @@ Each frame, after the scripts:
    is pushed out the shortest way. Two dynamic bodies share the push. The
    body loses the part of its velocity that goes into the surface, or keeps
    `bounce` of it, reversed. Being pushed up by a surface that is not
-   steeper than about 45 degrees counts as standing on it (`grounded`).
+   steeper than about 45 degrees counts as standing on it (`grounded`),
+   and friction then slows its sliding along that surface until it stops
+   (in about a third of a second).
 4. Every touching pair is recorded for `touching`, `contacts` and
    `on_collide`.
 

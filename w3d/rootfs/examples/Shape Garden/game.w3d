@@ -1,6 +1,6 @@
 name Shape Garden
 resolution 480x360
 scene scenes/garden.scene
-budget 450
+budget 900
 distance 60
 fill 2

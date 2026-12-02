@@ -20,7 +20,11 @@
 const R3_NB = 1024;          // depth buckets
 
 // quality (per game: Project settings)
-var q_budget = 600;          // most triangles drawn per frame
+var q_budget = 600;          // triangles per frame before far objects are skipped
+var r3_budget = 1;           // 0: no budget (the editor shows everything)
+var r3_nface = 0;            // faces in the draw list this frame
+list so_id;                  // visible objects this frame, nearest first
+list so_key;
 var q_far = 120;             // draw distance
 var q_fill = 2;              // filler resolution: pen size of the finest stroke
 var q_near = 0.1;
@@ -221,8 +225,9 @@ proc tri_fill(ax, ay, bx, by, cx, cy, res) {
 proc r3_rect(x, y, w, h, rgb, al) {
     if (w < 1 || h < 1) { return; }
     pen_up();
+    // (setting the pen colour also sets its transparency back to 0)
     pen_color(rgb);
-    if (al != r3_pen_al) { pen_alpha(al); r3_pen_al = al; }
+    r3_pen_al = 0;
     if (al > 0) { r3_ghost_rect(x, y, w, h, rgb, al); return; }
     local full = 0;
     if (x <= 0 && x + w >= SCR_W) { full = 1; }
@@ -311,14 +316,31 @@ proc mix_col(a, b, t) {
 
 // the sky: a gradient of 8 bands from sky_top to sky_bot
 proc r3_sky() {
-    local n = 16;
-    if (sky_top == sky_bot) { n = 1; }
-    for i = 0 to n - 1 {
-        local y0 = vp_y + floor(vp_h * i / n);
-        local y1 = vp_y + floor(vp_h * (i + 1) / n);
-        local t = 0;
-        if (n > 1) { t = i / (n - 1); }
-        r3_rect(vp_x, y0, vp_w, y1 - y0, mix_col(sky_top, sky_bot, t), 0);
+    if (sky_top == sky_bot) {
+        r3_rect(vp_x, vp_y, vp_w, vp_h, sky_top, 0);
+        return;
+    }
+    // a smooth gradient: overlapping strokes 6 pixels wide, 3 apart, whose
+    // round ends are kept inside the viewport (they overlap enough that the
+    // edges stay straight)
+    pen_up();
+    pen_size(6);
+    if (r3_pen_al != 0) { pen_alpha(0); r3_pen_al = 0; }
+    local x0 = vp_x + 3 - HALF_W;
+    local x1 = vp_x + vp_w - 3 - HALF_W;
+    local yy = vp_y + 3;
+    local ye = vp_y + vp_h - 3;
+    local last = -1;
+    forever {
+        if (yy > ye) { yy = ye; }
+        local c = mix_col(sky_top, sky_bot, (yy - vp_y) / vp_h);
+        if (c != last) { pen_color(c); last = c; }
+        goto(x0, HALF_H - yy);
+        pen_down();
+        goto(x1, HALF_H - yy);
+        pen_up();
+        if (yy >= ye) { break; }
+        yy += 3;
     }
 }
 
@@ -350,6 +372,7 @@ proc r3_lights() {
 proc r3_begin() {
     for i = 1 to R3_NB { bk_head[i] = 0; bk_cnt[i] = 0; }
     dl_n = 0;
+    r3_nface = 0;
     r3_objs = 0;
 }
 
@@ -373,11 +396,44 @@ proc r3_render_begin(sky) {
     if (sky == 1) { r3_sky(); }
     r3_lights();
     r3_begin();
+    // nearest objects first; once the budget is used up, farther objects
+    // are skipped whole (never single faces, which would leave holes).
+    // Objects around the camera (the ground) are always drawn.
+    clear(so_id); clear(so_key);
     for i = 1 to len(ob_name) {
         if (ob_alive[i] == 1 && ob_vis[i] == 1 && ob_kind[i] == K_MESH && ob_mesh[i] > 0) {
-            r3_object(i);
+            local k = r3_cull(i);
+            if (k > -999998) {
+                local j = len(so_key);
+                add(so_id, 0); add(so_key, 0);
+                while (j >= 1 && so_key[j] > k) {
+                    so_id[j + 1] = so_id[j];
+                    so_key[j + 1] = so_key[j];
+                    j -= 1;
+                }
+                so_id[j + 1] = i;
+                so_key[j + 1] = k;
+            }
         }
     }
+    for n = 1 to len(so_id) {
+        if (r3_budget == 0 || r3_nface < q_budget || so_key[n] <= 0) { r3_object(so_id[n]); }
+    }
+}
+
+// is object id in view?  Its nearest depth (camera z minus its bounding
+// radius), or -999999 if it is outside the view
+proc r3_cull(id) {
+    local m = ob_mesh[id];
+    local smax = abs(ob_sx[id]);
+    if (abs(ob_sy[id]) > smax) { smax = abs(ob_sy[id]); }
+    if (abs(ob_sz[id]) > smax) { smax = abs(ob_sz[id]); }
+    local rad = ms_rad[m] * smax;
+    r3_tocam(ob_px[id], ob_py[id], ob_pz[id]);
+    if (r3_z + rad < q_near || r3_z - rad > q_far) { return -999999; }
+    if (abs(r3_x) > r3_z * vp_kx + rad * sqrt(1 + vp_kx * vp_kx)) { return -999999; }
+    if (abs(r3_y) > r3_z * vp_ky + rad * sqrt(1 + vp_ky * vp_ky)) { return -999999; }
+    return r3_z - rad;
 }
 
 // a world-space line sorted with the faces (by its far end)
@@ -430,6 +486,7 @@ proc r3_sline(x1, y1, z1, x2, y2, z2, rgb, size) {
     if (zk > q_near) { bucket = floor(R3_NB * sqrt((zk - q_near) / (q_far - q_near))) + 1; }
     if (bucket > R3_NB) { bucket = R3_NB; }
     r3_push(sx1 + dx * t0, sy1 + dy * t0, sx1 + dx * t1, sy1 + dy * t1, 0, 0, rgb, 0, 0, bucket);
+    r3_nface -= 1;
     dl_k[dl_n] = 1;
     dl_cx[dl_n] = size;
 }
@@ -620,7 +677,7 @@ proc r3_face(ax, ay, az, bx, by, bz, cx, cy, cz, col, al, id, zavg) {
         if (py < y0) { y0 = py; }
         if (py > y1) { y1 = py; }
     }
-    local m = q_fill * vp_scale / 2;
+    local m = q_fill / 2;
     local lx = vp_x + m;
     local rx = vp_x + vp_w - m;
     local ty = vp_y + m;
@@ -677,6 +734,7 @@ proc r3_push(ax, ay, bx, by, cx, cy, col, al, id, bucket) {
         add(dl_col, 0); add(dl_al, 0); add(dl_ob, 0); add(dl_nx, 0); add(dl_k, 0);
     }
     dl_k[dl_n] = 0;
+    r3_nface += 1;
     dl_ax[dl_n] = ax - HALF_W;
     dl_ay[dl_n] = HALF_H - ay;
     dl_bx[dl_n] = bx - HALF_W;
@@ -691,16 +749,10 @@ proc r3_push(ax, ay, bx, by, cx, cy, col, al, id, bucket) {
     bk_cnt[bucket] = bk_cnt[bucket] + 1;
 }
 
-// draw the buckets far to near, keeping only the nearest q_budget triangles
+// draw the buckets far to near
 proc r3_draw() {
     local last = R3_NB;
-    local cnt = 0;
-    if (dl_n > q_budget) {
-        local b = 1;
-        while (b <= R3_NB && cnt < q_budget) { cnt += bk_cnt[b]; b += 1; }
-        last = b - 1;
-    }
-    local res = q_fill * vp_scale;
+    local res = q_fill;
     local drawn = 0;
     local b2 = last;
     while (b2 >= 1) {
@@ -710,15 +762,18 @@ proc r3_draw() {
                 // a depth-sorted line (the editor's grid)
                 pen_up();
                 pen_color(dl_col[t]);
-                if (r3_pen_al != 0) { pen_alpha(0); r3_pen_al = 0; }
+                r3_pen_al = 0;
                 pen_size(dl_cx[t]);
                 goto(dl_ax[t], dl_ay[t]);
                 pen_down();
                 goto(dl_bx[t], dl_by[t]);
                 pen_up();
             } else if (dl_al[t] < 100 && r3_nodraw == 0) {
+                // setting the colour resets the transparency, so it is set
+                // again after every colour change
                 pen_color(dl_col[t]);
-                if (dl_al[t] != r3_pen_al) { pen_alpha(dl_al[t]); r3_pen_al = dl_al[t]; }
+                r3_pen_al = 0;
+                if (dl_al[t] != 0) { pen_alpha(dl_al[t]); r3_pen_al = dl_al[t]; }
                 tri_fill(dl_ax[t], dl_ay[t], dl_bx[t], dl_by[t], dl_cx[t], dl_cy[t], res);
                 drawn += 1;
             }
@@ -826,7 +881,7 @@ proc r3_line2(xa, ya, xb, yb, rgb, size, clip) {
     }
     pen_up();
     pen_color(rgb);
-    if (r3_pen_al != 0) { pen_alpha(0); r3_pen_al = 0; }
+    r3_pen_al = 0;
     pen_size(size);
     goto(x1 - HALF_W, HALF_H - y1);
     pen_down();

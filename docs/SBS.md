@@ -26,6 +26,10 @@ sprite Kernel {
     on clone { ... }             // when I start as a clone
     on msg "name" { ... }        // when I receive
 }
+
+stage {                          // scripts and variables on the stage
+    on stageclick { ... }        // when stage clicked (only allowed on the stage)
+}
 ```
 
 ## Statements

@@ -35,9 +35,9 @@ fill 2
 | `name` | The game's name, shown by the players |
 | `resolution` | `1280x720` (TurboWarp) or `480x360` (Scratch) |
 | `scene` | The scene the game starts in |
-| `budget` | The most triangles drawn in a frame (at least 20); the nearest are kept |
+| `budget` | Triangles per frame (at least 20): once the nearest objects have used this many, farther objects are skipped whole. The ground and objects around the camera are always drawn. |
 | `distance` | How far the camera sees, in units (at least 5) |
-| `fill` | Fill coarseness: the pen size of the finest strokes that fill a triangle (at least 1). Higher is faster and blockier. |
+| `fill` | Fill coarseness: the pen size, in screen pixels, of the finest strokes that fill a triangle (at least 1). Higher is faster and blockier. |
 
 [Graphics](graphics.md#quality) explains the quality settings.
 

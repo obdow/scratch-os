@@ -138,7 +138,7 @@ Each project has three quality settings, in the project settings (click
 
 | Setting | Default | Lower | Higher |
 |---|---|---|---|
-| Triangle budget (`budget`) | 600 | Faster: the farthest faces are left out first | More detail in big scenes |
+| Triangle budget (`budget`) | 600 | Faster: once this many triangles are drawn, farther objects are skipped whole | Far objects keep appearing in big scenes |
 | Draw distance (`distance`) | 120 | Faster: less to draw | You see farther |
 | Fill coarseness (`fill`) | 2 | Sharper edges, slower | Faster, rougher edges |
 

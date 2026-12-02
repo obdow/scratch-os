@@ -30,6 +30,8 @@ var ph_nx = 0;       // contact normal of the last overlap test (for A)
 var ph_ny = 0;
 var ph_nz = 0;
 var ph_d = 0;        // penetration depth
+var ph_dt = 0;       // length of the current substep
+const PH_FRICTION = 6;   // how fast things standing on something stop sliding (per second)
 
 proc phys_reset() {
     clear(ct_a); clear(ct_b);
@@ -200,7 +202,15 @@ proc phys_hit(a) {
         ob_vy[a] = ob_vy[a] - k * vn * ph_ny;
         ob_vz[a] = ob_vz[a] - k * vn * ph_nz;
     }
-    if (ph_ny > 0.7) { ob_ground[a] = 1; }
+    if (ph_ny > 0.7) {
+        ob_ground[a] = 1;
+        // friction: sliding along the ground slows down and stops (half
+        // a step's worth here: the overlaps are resolved twice per step)
+        local f = 1 - PH_FRICTION * ph_dt / 2;
+        if (f < 0) { f = 0; }
+        ob_vx[a] = ob_vx[a] * f;
+        ob_vz[a] = ob_vz[a] * f;
+    }
 }
 
 // one frame of physics, split into steps short enough that nothing moves
@@ -233,6 +243,7 @@ proc phys_step(dt0) {
 list ph_gr;
 
 proc phys_substep(dt) {
+    ph_dt = dt;
     local n = len(ob_name);
     for i = 1 to n {
         if (ob_alive[i] == 1 && ob_body[i] == B_DYNAMIC) {

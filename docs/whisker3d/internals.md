@@ -81,8 +81,12 @@ For each object, the renderer:
    square root of the depth of its farthest corner (more buckets near the
    camera, where order matters most).
 
-Then the buckets are drawn from far to near. If there are more triangles
-than the budget, the farthest are dropped. Each triangle is filled by
+Objects are taken nearest first (by the near side of their bounding
+sphere). Once the budget's worth of triangles has been added, farther
+objects are skipped whole; objects the camera is inside or close to (the
+ground) are always drawn. Skipping single faces instead would leave holes
+in large objects. The editor ignores the budget, and its grid lines never
+count. Then the buckets are drawn from far to near. Each triangle is filled by
 `tri_fill`, the incircle method of `Triangle Filler.sb3`: the outline with a
 thin pen, a dot as wide as the incircle, then shrinking copies of the
 triangle traced with ever thinner pens. The outline pen is one pixel wider

@@ -14,9 +14,10 @@ function update(self, dt)
       picked_time = w3d.time()
     end
   end
-  w3d.rect(8, 8, 220, 22, "#000000", 50)
+  w3d.rect(8, 8, 246, 22, "#000000", 50)
   w3d.text(14, 11, "Click a shape to make it jump", "#ffffff")
   if w3d.time() - picked_time < 1.5 then
+    w3d.rect(8, 33, #picked * 8 + 20, 22, "#000000", 50)
     w3d.text(14, 36, picked .. "!", "#ffd54f")
   end
 end

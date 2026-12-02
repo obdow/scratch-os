@@ -2527,6 +2527,10 @@ proc ide_mouse() {
     my = py;
     mwas = mdown;
     if (mouse_down() && (IDE_HOSTED == 0 || ide_grab == 1)) { mdown = 1; } else { mdown = 0; }
+    if (W3D_ENGINE == 1) {
+        // a quick click between two polls (Whisker 3D counts stage clicks)
+        if (w3_click_new(mdown, mwas, 2) == 1) { mdown = 1; }
+    }
     local c = floor(mx / 8);
     local r = floor(my / 16);
     if (mdown == 1 && mwas == 0) { ide_press(c, r); }

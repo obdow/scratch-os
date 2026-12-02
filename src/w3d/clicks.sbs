@@ -1,0 +1,14 @@
+// ===========================================================================
+// clicks.sbs - counts mouse presses on the stage (include at the top level)
+//
+// The editor and games poll the mouse once a frame, so a click shorter than
+// a frame (a quick tap on a slow frame) would be missed.  "When stage
+// clicked" runs on every press, however short; the pollers compare the
+// count with the one they last saw (w3_click_new).
+// ===========================================================================
+
+global w3_clicks = 0;
+
+stage {
+    on stageclick { w3_clicks += 1; }
+}

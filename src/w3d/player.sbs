@@ -8,6 +8,7 @@
 
 include "../kbd.sbs";
 include "sound.sbs";
+include "clicks.sbs";
 
 global list game;            // the game, imported from its .txt file
 

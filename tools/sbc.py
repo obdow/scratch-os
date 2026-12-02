@@ -1724,6 +1724,9 @@ class SpriteGen:
             hat = self.mk('event_whenbroadcastreceived', fields={'BROADCAST_OPTION': [h['arg'], bid]}, top=True)
         elif ev == 'key':
             hat = self.mk('event_whenkeypressed', fields={'KEY_OPTION': [h['arg'], None]}, top=True)
+        elif ev == 'stageclick':
+            # the stage only: runs on every mouse press, however short
+            hat = self.mk('event_whenstageclicked', top=True)
         else:
             raise CompileError(f"{h['line']}: unknown event {ev}")
         ids = self.stmts(h['body'])

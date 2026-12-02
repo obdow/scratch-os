@@ -9,6 +9,7 @@
 
 include "../kbd.sbs";
 include "sound.sbs";
+include "clicks.sbs";
 
 global list ide_export;      // the IDE's own File > Export / Import (unused here)
 global list w3d_export;      // File > Export project puts the project here

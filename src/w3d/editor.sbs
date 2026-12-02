@@ -997,13 +997,14 @@ proc w3e_compose_list() {
             if (o > 0 && ob_vis[o] == 0 && ob_kind[o] == K_MESH) { put(HI_W - 3, r, ord("h"), C_DIM + AB * C_PANEL); }
         }
     }
-    for r = 2 to vp_r1 { put(HI_W - 1, r, 179, C_BORDER + AB * C_PANEL); }
+    // a thin border on the viewport side (like the code view's file tree)
+    for r = 2 to vp_r1 { put(HI_W - 1, r, 32, C_TEXT + AB * C_PANEL); deco_row(r, HI_W - 1, HI_W - 1, D_RIGHT); }
 }
 
 proc w3e_compose_inspector() {
     local x0 = vp_c1 + 1;
     local bg = C_TEXT + AB * C_PANEL;
-    for r = 2 to vp_r1 { fill_row(r, x0, IC - 1, bg); put(x0, r, 179, C_BORDER + AB * C_PANEL); }
+    for r = 2 to vp_r1 { fill_row(r, x0, IC - 1, bg); deco_row(r, x0, x0, D_LEFTB); }
     in_build();
     local rows = vp_r1 - 2;
     if (in_top > len(in_key) - rows + 1) { in_top = len(in_key) - rows + 1; }
@@ -1352,7 +1353,9 @@ proc w3e_view() {
     if (w3e_vdirty == 0) { return; }
     w3e_vdirty = 0;
     w3e_cam();
+    r3_budget = 0;
     r3_render_begin(1);
+    r3_budget = 1;
     w3e_grid();
     r3_draw();
     w3e_gizmos();
