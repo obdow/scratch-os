@@ -69,6 +69,29 @@ async function editorChecks(h) {
     return L('fs_data').find((d) => typeof d === 'string' && /object "?Typed"? mesh/.test(d)) || '';
   });
   check(text.includes('pos 1 2 3'), 'engine: saving keeps the text edit');
+  // the move tool's arrows: dragging the x arrow moves along x only
+  const setK = (k, v) => h.page.evaluate(([k, v]) => {
+    const t = vm.runtime.getSpriteTargetByName('Kernel');
+    Object.values(t.variables).find((x) => x.name === k && x.type !== 'list').value = v;
+  }, [k, v]);
+  const ti = (await kernelList(h, 'ob_name')).indexOf('Typed') + 1;
+  for (const [k, v] of [['sel', ti], ['sel_what', 0], ['tool', 1], ['ec_tx', 1], ['ec_ty', 2], ['ec_tz', 3],
+    ['ec_yaw', 30], ['ec_pitch', 25], ['ec_dist', 12], ['w3e_vdirty', 1]]) await setK(k, v);
+  await h.sleep(2000);
+  const gx = await kernelList(h, 'gz_x');
+  const gy = await kernelList(h, 'gz_y');
+  const cx = Number(await kernel(h, 'gz_cx'));
+  const cy = Number(await kernel(h, 'gz_cy'));
+  const px = cx + (gx[0] - cx) * 0.7;
+  const py = cy + (gy[0] - cy) * 0.7;
+  await h.page.mouse.move(px, py); await h.sleep(500);
+  check((await kernel(h, 'gz_hover')) == 1, 'engine: the x arrow lights up under the pointer');
+  await h.page.mouse.down(); await h.sleep(150);
+  for (let i = 1; i <= 8; i++) { await h.page.mouse.move(px + (gx[0] - cx) * i * 0.25, py + (gy[0] - cy) * i * 0.25); await h.sleep(60); }
+  await h.page.mouse.up(); await h.sleep(500);
+  const pos = [(await kernelList(h, 'ob_px'))[ti - 1], (await kernelList(h, 'ob_py'))[ti - 1], (await kernelList(h, 'ob_pz'))[ti - 1]].map(Number);
+  check(pos[0] > 2.5 && pos[1] == 2 && pos[2] == 3, `engine: dragging the x arrow moves along x only (${pos.join(' ')})`);
+  await cmd(h, 'undo');
   // an instant click (shorter than a frame) on the title bar's Play button
   await h.page.mouse.click(1245, 7);
   await h.sleep(3000);

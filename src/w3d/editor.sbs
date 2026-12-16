@@ -54,6 +54,14 @@ var dg_c = 0;
 var dg_d = 0;
 var dg_e = 0;
 var dg_f = 0;
+var gz_ok = 0;               // the selection's axis handles, as last drawn:
+var gz_cx = 0;               //   centre and tips on the screen, world length
+var gz_cy = 0;
+var gz_len = 1;
+var gz_hover = 0;            // handle under the pointer: 0 none, 1 x, 2 y, 3 z
+var gz_axis = 0;             // handle being dragged
+list gz_x;
+list gz_y;
 var st_sel = 1;              // start screen: selected project
 var np_name = "";            // new project being made
 var np_res = 720;
@@ -495,7 +503,7 @@ proc w3e_cmd(cmd) {
     if (cmd == "w3ref") { w3e_doc("/docs/w3d-library.txt"); return 1; }
     if (cmd == "ref") { w3e_doc("/docs/whisker/reference.txt"); return 1; }
     if (cmd == "w3keys") {
-        dialog(1, "Keyboard and mouse", "Scene editor:\n  drag the viewport      move / rotate / scale (tool) or orbit\n  Shift + drag           pan the view (move tool: up and down)\n  wheel                  zoom\n  click                  select an object\n  Q W E R                select, move, rotate, scale tools\n  G                      snap to grid on / off\n  F                      focus on the selection\n  arrows, Page Up / Down nudge the selection\n  Delete, Ctrl+D         delete, duplicate\n  Ctrl+Z                 undo\n  Ctrl+1 / Ctrl+2        scene editor / code\nCtrl+Enter plays; Esc stops the game.", "", "");
+        dialog(1, "Keyboard and mouse", "Scene editor:\n  drag the viewport      move / rotate / scale (tool) or orbit\n  drag an arrow          move along x, y or z (move tool)\n  drag a square          scale along x, y or z (scale tool)\n  Shift + drag           pan the view (move tool: up and down)\n  wheel                  zoom\n  click                  select an object\n  Q W E R                select, move, rotate, scale tools\n  G                      snap to grid on / off\n  F                      focus on the selection\n  arrows, Page Up / Down nudge the selection\n  Delete, Ctrl+D         delete, duplicate\n  Ctrl+Z                 undo\n  Ctrl+1 / Ctrl+2        scene editor / code\nCtrl+Enter plays; Esc stops the game.", "", "");
         return 1;
     }
     if (cmd == "w3about") {
@@ -1149,6 +1157,23 @@ proc w3e_press(c, r) {
         return 1;
     }
     if (in_vp(c, r) == 1) {
+        local h = w3e_handle_at(mx, my);
+        if (h > 0) {
+            // drag along one axis
+            w3e_change();
+            dg = 7;
+            gz_axis = h;
+            dg_x = mx;
+            dg_y = my;
+            dg_a = ob_px[sel]; dg_b = ob_py[sel]; dg_c = ob_pz[sel];
+            if (tool == T_SCALE) { dg_a = ob_sx[sel]; dg_b = ob_sy[sel]; dg_c = ob_sz[sel]; }
+            // screen pixels per world unit along the axis
+            dg_d = (gz_x[h] - gz_cx) / gz_len;
+            dg_e = (gz_y[h] - gz_cy) / gz_len;
+            focus = 4;
+            w3e_vdirty = 1;
+            return 1;
+        }
         dg = 6;
         dg_x = mx;
         dg_y = my;
@@ -1206,7 +1231,23 @@ proc w3e_drag(c, r) {
             }
         }
     }
-    if (dg == 1) {
+    if (dg == 7) {
+        local pp = dg_d * dg_d + dg_e * dg_e;
+        local u = 0;
+        if (pp > 0.0001) { u = (dx * dg_d + dy * dg_e) / pp; }
+        if (tool == T_SCALE) {
+            // dragging the handle out by its own length doubles the size
+            local f = 1 + u / gz_len;
+            if (f < 0.02) { f = 0.02; }
+            if (gz_axis == 1) { ob_sx[sel] = round(dg_a * f * 100) / 100; }
+            else if (gz_axis == 2) { ob_sy[sel] = round(dg_b * f * 100) / 100; }
+            else { ob_sz[sel] = round(dg_c * f * 100) / 100; }
+        } else {
+            if (gz_axis == 1) { ob_px[sel] = snapv(dg_a + u); }
+            else if (gz_axis == 2) { ob_py[sel] = snapv(dg_b + u); }
+            else { ob_pz[sel] = snapv(dg_c + u); }
+        }
+    } else if (dg == 1) {
         ec_yaw = dg_a + dx * 0.4;
         ec_pitch = dg_b + dy * 0.3;
         if (ec_pitch > 89) { ec_pitch = 89; }
@@ -1254,7 +1295,32 @@ proc w3e_release(c, r) {
         w3e_vdirty = 1;
         ide_dirty = 1;
     }
+    if (dg == 7) { gz_axis = 0; w3e_vdirty = 1; ide_dirty = 1; }
     dg = 0;
+}
+
+// the axis handle (1 x, 2 y, 3 z) at screen pixel (x, y), or 0
+proc w3e_handle_at(x, y) {
+    if (gz_ok == 0 || sel_what != 0 || sel == 0) { return 0; }
+    if (tool != T_MOVE && tool != T_SCALE) { return 0; }
+    local best = 0;
+    local bd = 9;
+    for a = 1 to 3 {
+        local vx = gz_x[a] - gz_cx;
+        local vy = gz_y[a] - gz_cy;
+        local vv = vx * vx + vy * vy;
+        if (vv > 64) {
+            // distance from the pointer to the handle's line (the outer 80%)
+            local t = ((x - gz_cx) * vx + (y - gz_cy) * vy) / vv;
+            if (t >= 0.2 && t <= 1.15) {
+                local ex = gz_cx + vx * t - x;
+                local ey = gz_cy + vy * t - y;
+                local d = sqrt(ex * ex + ey * ey);
+                if (d < bd) { bd = d; best = a; }
+            }
+        }
+    }
+    return best;
 }
 
 // faces first; cameras, lights and empties by their marker
@@ -1353,11 +1419,15 @@ proc w3e_view() {
     if (w3e_vdirty == 0) { return; }
     w3e_vdirty = 0;
     w3e_cam();
+    gz_ok = 0;
     r3_budget = 0;
+    r3_floor = 0;
+    if (rc_y > r3_floor_y) { r3_floor = 1; }
     r3_render_begin(1);
     r3_budget = 1;
     w3e_grid();
     r3_draw();
+    r3_floor = 0;
     w3e_gizmos();
     w3e_vp_text(vp_x + 8, vp_y + 6, w3e_hint(), 16777215);
     gfx_pen_col = -1;
@@ -1366,9 +1436,9 @@ proc w3e_view() {
 
 proc w3e_hint() {
     if (tool == T_SELECT) { return "Select: click to pick, drag to orbit, Shift+drag to pan, wheel to zoom"; }
-    if (tool == T_MOVE) { return "Move: drag the selection (Shift: up / down); drag empty space to orbit"; }
+    if (tool == T_MOVE) { return "Move: drag an arrow to move along it, or the object to slide it over the ground"; }
     if (tool == T_ROTATE) { return "Rotate: drag left / right to turn (Shift: tilt)"; }
-    return "Scale: drag up / down (Shift: height only)";
+    return "Scale: drag a handle to stretch along it, or the object up / down to resize";
 }
 
 proc w3e_vp_text(x, y, s, rgb) {
@@ -1451,15 +1521,79 @@ proc w3e_gizmos() {
         r3_line3(x0, y0, z1, x0, y1, z1, a, 2); r3_line3(x1, y0, z1, x1, y1, z1, a, 2);
         r3_line3(x0, y0, z0, x0, y0, z1, a, 2); r3_line3(x1, y0, z0, x1, y0, z1, a, 2);
         r3_line3(x0, y1, z0, x0, y1, z1, a, 2); r3_line3(x1, y1, z0, x1, y1, z1, a, 2);
-        if (tool == T_MOVE) {
-            local cx = ob_px[sel];
-            local cy = ob_py[sel];
-            local cz = ob_pz[sel];
-            local l = 1 + (x1 - x0) / 2;
-            r3_line3(cx, cy, cz, cx + l, cy, cz, 15087667, 3);
-            r3_line3(cx, cy, cz, cx, cy + l, cz, 5025616, 3);
-            r3_line3(cx, cy, cz, cx, cy, cz + l, 3381759, 3);
+        if (tool == T_MOVE || tool == T_SCALE) { w3e_handles(); }
+    }
+}
+
+// the move and scale tools' handles: an arrow (move) or a square (scale)
+// along x (red), y (green) and z (blue), about 70 pixels long whatever the
+// zoom; drawn over the scene so they can always be grabbed
+proc w3e_handles() {
+    local cx = ob_px[sel];
+    local cy = ob_py[sel];
+    local cz = ob_pz[sel];
+    r3_tocam(cx, cy, cz);
+    if (r3_z < q_near * 4) { return; }
+    gz_len = r3_z * 70 / vp_f;
+    if (r3_project(cx, cy, cz) == 0) { return; }
+    gz_cx = r3_sx;
+    gz_cy = r3_sy;
+    while (len(gz_x) < 3) { add(gz_x, 0); add(gz_y, 0); }
+    for a = 1 to 3 {
+        local wx = cx;
+        local wy = cy;
+        local wz = cz;
+        if (a == 1) { wx += gz_len; } else if (a == 2) { wy += gz_len; } else { wz += gz_len; }
+        r3_tocam(wx, wy, wz);
+        if (r3_z < q_near) { return; }
+        r3_project(wx, wy, wz);
+        gz_x[a] = r3_sx;
+        gz_y[a] = r3_sy;
+    }
+    gz_ok = 1;
+    // farthest handle first, so the nearer ones are drawn over it
+    for pass = 1 to 3 {
+        local a2 = pass;
+        local col = 15087667;
+        if (a2 == 2) { col = 5025616; } else if (a2 == 3) { col = 3381759; }
+        local hot = 0;
+        if (gz_axis == a2 || (gz_axis == 0 && gz_hover == a2)) { hot = 1; col = 16766720; }
+        local vx = gz_x[a2] - gz_cx;
+        local vy = gz_y[a2] - gz_cy;
+        local vl = sqrt(vx * vx + vy * vy);
+        if (vl > 8) {
+            local ux = vx / vl;
+            local uy = vy / vl;
+            local w = 3;
+            if (hot == 1) { w = 5; }
+            r3_line2(gz_cx, gz_cy, gz_x[a2], gz_y[a2], 0, w + 2, 1);
+            r3_line2(gz_cx, gz_cy, gz_x[a2], gz_y[a2], col, w, 1);
+            local tx = gz_x[a2];
+            local ty = gz_y[a2];
+            local inside = 0;
+            if (tx > vp_x + 24 && tx < vp_x + vp_w - 24 && ty > vp_y + 24 && ty < vp_y + vp_h - 24) { inside = 1; }
+            if (inside == 0) {
+                // the tip is off the viewport: no head
+            } else if (tool == T_MOVE) {
+                // an arrowhead: a filled triangle
+                local hx = tx + ux * 12;
+                local hy = ty + uy * 12;
+                local px = 0 - uy * 6;
+                local py = ux * 6;
+                pen_color(col);
+                r3_pen_al = 0;
+                tri_fill(tx + px - HALF_W, HALF_H - (ty + py), tx - px - HALF_W, HALF_H - (ty - py), hx - HALF_W, HALF_H - hy, 2);
+            } else {
+                r3_rect(tx - 5, ty - 5, 10, 10, col, 0);
+            }
+            local lab = "x";
+            if (a2 == 2) { lab = "y"; } else if (a2 == 3) { lab = "z"; }
+            if (inside == 1) { w3e_vp_text(tx + ux * 18 - 4, ty + uy * 18 - 8, lab, col); }
         }
+    }
+    // the centre
+    if (gz_cx > vp_x + 4 && gz_cx < vp_x + vp_w - 4 && gz_cy > vp_y + 4 && gz_cy < vp_y + vp_h - 4) {
+        r3_rect(gz_cx - 3, gz_cy - 3, 6, 6, 16777215, 0);
     }
 }
 
@@ -1496,5 +1630,9 @@ proc w3e_tick() {
         return;
     }
     ide_tick();
+    if (w3e_mode == 1 && dg == 0 && imenu_open == 0 && idlg_kind == 0) {
+        local h = w3e_handle_at(mx, my);
+        if (h != gz_hover) { gz_hover = h; w3e_vdirty = 1; }
+    }
     w3e_view();
 }

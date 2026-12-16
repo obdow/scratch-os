@@ -31,6 +31,8 @@ The scene editor (Ctrl+1)
   wheel                zoom
   click                select an object (empty space: the scene)
   Q W E R              select, move, rotate, scale tools
+  drag an arrow        move along x (red), y (green) or z (blue)
+  drag a square        scale along that axis (scale tool)
   G                    snap on / off
   F                    focus on the selection
   arrows, PgUp / PgDn  nudge the selection

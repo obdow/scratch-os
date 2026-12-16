@@ -22,6 +22,10 @@ const R3_NB = 1024;          // depth buckets
 // quality (per game: Project settings)
 var q_budget = 600;          // triangles per frame before far objects are skipped
 var r3_budget = 1;           // 0: no budget (the editor shows everything)
+var r3_floor = 0;            // 1: a floor layer (the editor's grid, below)
+var r3_floor_y = 0.01;       //   faces wholly at or below this height
+var r3_layer = 0;            // 1 while pushing a floor-layer face
+var r3_drawn_nb = R3_NB;     // buckets in use last frame (for r3_pick)
 var r3_nface = 0;            // faces in the draw list this frame
 list so_id;                  // visible objects this frame, nearest first
 list so_key;
@@ -106,7 +110,7 @@ var r3_bright = 1;
 
 proc r3_init() {
     clear(bk_head); clear(bk_cnt);
-    repeat (R3_NB) { add(bk_head, 0); add(bk_cnt, 0); }
+    repeat (R3_NB * 2) { add(bk_head, 0); add(bk_cnt, 0); }
     clear(dl_ax); clear(dl_ay); clear(dl_bx); clear(dl_by); clear(dl_cx); clear(dl_cy);
     clear(dl_col); clear(dl_al); clear(dl_ob); clear(dl_nx);
     dl_n = 0;
@@ -369,8 +373,15 @@ proc r3_lights() {
     }
 }
 
+// With the floor layer on (the editor, while the camera is above the grid),
+// faces wholly at or below r3_floor_y go in buckets R3_NB+1 .. 2*R3_NB,
+// which are drawn first; the grid lines go after them, and every other face
+// after the grid.  Seen from above, nothing in the floor layer can hide
+// anything above it, so objects always cover the grid behind them.
 proc r3_begin() {
-    for i = 1 to R3_NB { bk_head[i] = 0; bk_cnt[i] = 0; }
+    local nb = R3_NB;
+    if (r3_floor == 1) { nb = R3_NB * 2; }
+    for i = 1 to nb { bk_head[i] = 0; bk_cnt[i] = 0; }
     dl_n = 0;
     r3_nface = 0;
     r3_objs = 0;
@@ -485,6 +496,7 @@ proc r3_sline(x1, y1, z1, x2, y2, z2, rgb, size) {
     local bucket = 1;
     if (zk > q_near) { bucket = floor(R3_NB * sqrt((zk - q_near) / (q_far - q_near))) + 1; }
     if (bucket > R3_NB) { bucket = R3_NB; }
+    if (r3_floor == 1) { bucket = R3_NB + 1; }
     r3_push(sx1 + dx * t0, sy1 + dy * t0, sx1 + dx * t1, sy1 + dy * t1, 0, 0, rgb, 0, 0, bucket);
     r3_nface -= 1;
     dl_k[dl_n] = 1;
@@ -613,7 +625,17 @@ proc r3_object(id) {
                         col = mix_col(col, fog_col, f);
                     }
                 }
+                r3_layer = 0;
+                if (r3_floor == 1) {
+                    // world heights of the corners (camera to world: rc)
+                    if (rc_y + rc10 * ax + rc11 * ay + rc12 * az <= r3_floor_y) {
+                        if (rc_y + rc10 * bx + rc11 * by + rc12 * bz <= r3_floor_y) {
+                            if (rc_y + rc10 * cx + rc11 * cy + rc12 * cz <= r3_floor_y) { r3_layer = 1; }
+                        }
+                    }
+                }
                 r3_face(ax, ay, az, bx, by, bz, cx, cy, cz, col, al, id, zkey);
+                r3_layer = 0;
             }
         }
     }
@@ -635,6 +657,7 @@ proc r3_face(ax, ay, az, bx, by, bz, cx, cy, cz, col, al, id, zavg) {
     local bucket = 1;
     if (zavg > q_near) { bucket = floor(R3_NB * sqrt((zavg - q_near) / (q_far - q_near))) + 1; }
     if (bucket > R3_NB) { bucket = R3_NB; }
+    if (r3_layer == 1) { bucket += R3_NB; }
     clear(cp_x); clear(cp_y); clear(cp_z);
     add(cp_x, ax); add(cp_y, ay); add(cp_z, az);
     add(cp_x, bx); add(cp_y, by); add(cp_z, bz);
@@ -752,6 +775,8 @@ proc r3_push(ax, ay, bx, by, cx, cy, col, al, id, bucket) {
 // draw the buckets far to near
 proc r3_draw() {
     local last = R3_NB;
+    if (r3_floor == 1) { last = R3_NB * 2; }
+    r3_drawn_nb = last;
     local res = q_fill;
     local drawn = 0;
     local b2 = last;
@@ -789,7 +814,7 @@ proc r3_draw() {
 proc r3_pick(x, y) {
     local px = x - HALF_W;
     local py = HALF_H - y;
-    for b = 1 to R3_NB {
+    for b = 1 to r3_drawn_nb {
         local t = bk_head[b];
         while (t > 0) {
             if (dl_k[t] == 0 && pt_in_tri(px, py, dl_ax[t], dl_ay[t], dl_bx[t], dl_by[t], dl_cx[t], dl_cy[t]) == 1) {

@@ -12,9 +12,11 @@ It has four modes: the start screen, the scene editor (Ctrl+1), the code view
 | Drag (Select tool, or nothing selected) | Orbits the view around its centre. |
 | Shift + drag | Pans the view. |
 | Wheel | Zooms. |
-| Drag (Move tool) | Moves the selection across the ground plane. Shift + drag moves it up and down. |
+| Drag an arrow (Move tool) | Moves the selection along that axis only: red x, green y, blue z. The arrow under the pointer turns yellow. |
+| Drag the object (Move tool) | Slides the selection across the ground. Shift + drag moves it up and down. |
 | Drag (Rotate tool) | Turns the selection around y. Shift + drag turns it around x. |
-| Drag (Scale tool) | Drag up to grow and down to shrink, evenly. Shift + drag scales only the height. |
+| Drag a handle (Scale tool) | Stretches the selection along that axis. Dragging a handle out by its own length doubles that size. |
+| Drag the object (Scale tool) | Drag up to grow and down to shrink, evenly. Shift + drag scales only the height. |
 | Q, W, E, R | Select, Move, Rotate and Scale tools |
 | G | Snap on or off: positions snap to 0.25 and rotations to 15 degrees |
 | F | Focus the view on the selection |
@@ -27,8 +29,11 @@ It has four modes: the start screen, the scene editor (Ctrl+1), the code view
 | Ctrl+Enter | Play |
 | Esc | Stop the game |
 
-The viewport draws a grid on the ground, the selection's outline, and a
-small marker for each light and camera. Lights and cameras are invisible in
+The viewport draws a grid on the ground, the selection's outline, the
+Move and Scale tools' handles, and a small marker for each light and
+camera. The handles stay the same size on the screen however far you zoom.
+An axis that points straight at you has a very short handle: turn the view
+to grab it. Lights and cameras are invisible in
 the game.
 
 ## The inspector
